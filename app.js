@@ -5,7 +5,7 @@
 
 const DEFAULT_USER_DATA = {
     weight: 70, targetWeight: 75, height: 175, age: 24,
-    gender: 'male', activity: 1.375, goal: 'bulking', xp: 0, apiKey: ''
+    gender: 'male', activity: 1.375, goal: 'bulking', xp: 0
 };
 
 const FALLBACK_WORKOUTS = [
@@ -117,7 +117,10 @@ function tryHideSplash() {
 async function loadUserDataFromFirestore() {
     try {
         if (dbInstance && typeof dbInstance.collection === 'function') {
-            const snapshot = await dbInstance.collection('users').doc(getDeviceId()).get();
+            const uid = window.NGYM_AUTH?.auth?.currentUser?.uid
+                || localStorage.getItem('ngym_user_id');
+            if (!uid) return;
+            const snapshot = await dbInstance.collection('users').doc(uid).get();
             if (snapshot.exists && snapshot.data()) {
                 saveUserData(snapshot.data());
             }
@@ -330,8 +333,7 @@ function getUserData() {
         gender: stored.gender || readStorageValue('userGender') || DEFAULT_USER_DATA.gender,
         activity: parseFloat(stored.activity ?? readStorageValue('userActivity')) || DEFAULT_USER_DATA.activity,
         goal: stored.goal || readStorageValue('userGoal') || DEFAULT_USER_DATA.goal,
-        xp: parseInt(stored.xp ?? readStorageValue('userXP')) || DEFAULT_USER_DATA.xp,
-        apiKey: stored.apiKey ?? readStorageValue('geminiApiKey', '') ?? ''
+        xp: parseInt(stored.xp ?? readStorageValue('userXP')) || DEFAULT_USER_DATA.xp
     };
 }
 
@@ -345,12 +347,12 @@ function saveUserData(data) {
         if (data.gender) localStorage.setItem('userGender', data.gender);
         if (data.activity) localStorage.setItem('userActivity', data.activity);
         if (data.goal) localStorage.setItem('userGoal', data.goal);
-        if (data.apiKey !== undefined) localStorage.setItem('geminiApiKey', data.apiKey);
+        localStorage.removeItem('geminiApiKey');
         localStorage.setItem('hasOnboarded', 'true');
         writeStorage('userData', { ...getUserData(), ...data });
         updateDashboardUI();
         const uid = localStorage.getItem('ngym_user_id')
-            || window.NGYM_MODULAR_AUTH?.auth?.currentUser?.uid;
+            || window.NGYM_AUTH?.auth?.currentUser?.uid;
         if (uid && typeof window.firebase?.firestore === 'function' && dbInstance?.collection) {
             const userData = getUserData();
             dbInstance.collection('users').doc(uid).set({
@@ -416,10 +418,9 @@ function openModal(modalId) {
         const u = getUserData();
         const fieldMap = {
             'input-weight': u.weight, 'input-target-weight': u.targetWeight,
-            'input-height': u.height, 'input-age': u.age,
+            'input-height': u.height,             'input-age': u.age,
             'input-gender': u.gender,
-            'select-activity': u.activity, 'select-goal': u.goal,
-            'input-api-key': u.apiKey
+            'select-activity': u.activity, 'select-goal': u.goal
         };
         for (let id in fieldMap) {
             const el = document.getElementById(id);
@@ -491,10 +492,12 @@ function switchTab(tabId) {
         const target = document.getElementById(tabId);
         if (target) target.classList.remove('hidden-tab');
         document.querySelectorAll('.nav-btn').forEach(btn => {
+            const selected = btn.getAttribute('aria-controls') === tabId;
+            btn.setAttribute('aria-selected', String(selected));
             btn.classList.remove('text-emerald-400', 'bg-slate-800', 'shadow');
             btn.classList.add('hover:text-slate-200');
         });
-        const activeBtn = document.querySelector(`[onclick*="${tabId}"]`);
+        const activeBtn = document.querySelector(`.nav-btn[aria-controls="${tabId}"]`);
         if (activeBtn) {
             activeBtn.classList.remove('hover:text-slate-200');
             activeBtn.classList.add('text-emerald-400', 'bg-slate-800', 'shadow');
@@ -792,7 +795,7 @@ function renderWorkoutsList() {
         const imgUrl = getExerciseGifUrl(exercise);
         const equipmentAr = getEquipmentArabic(exercise.equipment);
         const subtitle = arabicName && englishName !== arabicName
-            ? `<p class="text-[10px] text-slate-400 mt-0.5 truncate">${escapeHtml(englishName)}</p>`
+            ? `<p class="text-xs text-slate-300 mt-0.5 truncate">${escapeHtml(englishName)}</p>`
             : '';
         const badgesHtml = `
             <div class="exercise-badges">
@@ -807,14 +810,14 @@ function renderWorkoutsList() {
             <div class="flex-1 min-w-0">
                 <h4 dir="rtl" class="text-sm font-bold text-slate-200 truncate">${escapeHtml(displayName)}</h4>
                 ${subtitle}
-                <p class="text-[10px] text-slate-400 mt-0.5 truncate">${escapeHtml(musclesLabel)}</p>
+                <p class="text-xs text-slate-300 mt-0.5 truncate">${escapeHtml(musclesLabel)}</p>
                 ${badgesHtml}
             </div>
             <div class="flex items-center gap-1 flex-shrink-0">
                 <button onclick="toggleFavorite('${escapeHtml(exercise.id)}')" class="text-${isFav ? 'yellow-400' : 'slate-500'} text-sm p-1">
                     <i class="fa-solid fa-star"></i>
                 </button>
-                <button onclick="openExerciseModal('${escapeHtml(exercise.id)}', '${escapeHtml(displayName)}', '${escapeHtml(muscles)}', 5)" class="bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-xl text-[10px] font-semibold">
+                <button onclick="openExerciseModal('${escapeHtml(exercise.id)}', '${escapeHtml(displayName)}', '${escapeHtml(muscles)}', 5)" class="bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-xl text-xs font-semibold">
                     تسجيل
                 </button>
             </div>
@@ -1238,7 +1241,7 @@ function hideOfflineBanner() {
 
 async function saveReminderToFirebase(reminders, token) {
     const uid = localStorage.getItem('ngym_user_id')
-        || window.NGYM_MODULAR_AUTH?.auth?.currentUser?.uid;
+        || window.NGYM_AUTH?.auth?.currentUser?.uid;
     if (!window.db || !token || !uid) return;
     try {
         await db.collection('users').doc(uid).set({
@@ -1329,33 +1332,30 @@ async function loadAdminCodes() {
 }
 
 async function updateSubscriptionUI() {
-    const remaining = getRemainingTrialDays();
-    const subscriptionEndDate = localStorage.getItem('subscriptionEndDate');
-    const subscriptionEnd = subscriptionEndDate ? new Date(subscriptionEndDate) : null;
-    const isPaid = Boolean(subscriptionEnd && !Number.isNaN(subscriptionEnd.getTime()) && subscriptionEnd > new Date());
-    const isActive = remaining > 0;
+    const subscription = getSubscriptionState();
 
     const statusText = document.getElementById('subscription-status');
     if (statusText) {
-        const type = isPaid ? 'اشتراك نشط' : 'تجربة مجانية';
-        statusText.textContent = isActive
-            ? `✅ ${type}: ${remaining} يوم متبقي`
-            : '⛔ انتهت الفترة التجريبية';
+        statusText.textContent = subscription.isActive
+            ? `✅ ${subscription.type}: ${subscription.daysRemaining} يوم متبقي`
+            : '⛔ انتهت صلاحية الاشتراك';
     }
 
     const banner = document.getElementById('subscription-banner');
-    if (banner) banner.classList.toggle('hidden', isActive);
+    if (banner) banner.classList.toggle('hidden', subscription.isActive);
 
     const daysEl = document.getElementById('days-remaining');
-    if (daysEl) daysEl.textContent = isActive ? `${remaining} يوم متبقي` : 'منتهي';
+    if (daysEl) daysEl.textContent = subscription.isActive
+        ? `${subscription.daysRemaining} يوم متبقي`
+        : 'منتهي';
 
     const typeEl = document.getElementById('subscription-type');
-    if (typeEl) typeEl.textContent = isActive ? (isPaid ? 'اشتراك نشط' : 'تجربة مجانية') : 'تواصل معنا للتفعيل';
+    if (typeEl) typeEl.textContent = subscription.isActive ? subscription.type : 'تواصل معنا للتفعيل';
 
     const renewBtn = document.getElementById('renew-btn');
     if (renewBtn) {
-        renewBtn.classList.toggle('hidden', isActive);
-        if (!isActive) {
+        renewBtn.classList.toggle('hidden', subscription.isActive);
+        if (!subscription.isActive) {
             renewBtn.textContent = '📱 تجديد عبر الواتساب';
             renewBtn.onclick = () => {
                 logEvent('whatsapp_click', { source: 'subscription_renewal' });
@@ -1364,34 +1364,32 @@ async function updateSubscriptionUI() {
             };
         }
     }
-
     const chatInput = document.querySelector('.chat-input-container') || document.getElementById('chat-input')?.parentElement;
     const coachLocked = document.getElementById('coach-locked');
-    if (chatInput) chatInput.style.display = isActive ? 'flex' : 'none';
-    if (coachLocked) coachLocked.style.display = isActive ? 'none' : 'block';
+    if (chatInput) chatInput.style.display = subscription.isActive ? 'flex' : 'none';
+    if (coachLocked) coachLocked.style.display = subscription.isActive ? 'none' : 'block';
 }
 
-function getRemainingTrialDays() {
-    const now = new Date();
+function getSubscriptionState() {
+    const serverState = window.ngymSubscription;
+    const trialEndDate = serverState
+        ? serverState.trialEndDate
+        : localStorage.getItem('trialEndDate');
+    const subscriptionEndDate = serverState
+        ? serverState.subscriptionEndDate
+        : localStorage.getItem('subscriptionEndDate');
+    const trialEnd = Date.parse(trialEndDate || '');
+    const subscriptionEnd = Date.parse(subscriptionEndDate || '');
+    const now = Date.now();
+    const isPaid = Number.isFinite(subscriptionEnd) && subscriptionEnd > now;
+    const isTrial = !isPaid && Number.isFinite(trialEnd) && trialEnd > now;
+    const end = isPaid ? subscriptionEnd : isTrial ? trialEnd : 0;
 
-    const subEnd = localStorage.getItem('subscriptionEndDate');
-    if (subEnd) {
-        const end = new Date(subEnd);
-        if (!Number.isNaN(end.getTime()) && end > now) {
-            return Math.ceil((end - now) / (1000 * 60 * 60 * 24));
-        }
-    }
-
-    const trialEnd = localStorage.getItem('trialEndDate');
-    if (trialEnd) {
-        const end = new Date(trialEnd);
-        if (!Number.isNaN(end.getTime()) && end > now) {
-            return Math.ceil((end - now) / (1000 * 60 * 60 * 24));
-        }
-        return 0;
-    }
-
-    return 0;
+    return {
+        isActive: end > now,
+        type: isPaid ? 'اشتراك نشط' : 'تجربة مجانية',
+        daysRemaining: end > now ? Math.ceil((end - now) / 86400000) : 0
+    };
 }
 
 async function generateCode(days, phone = document.getElementById('admin-phone')?.value) {
@@ -1417,23 +1415,6 @@ async function generateCode(days, phone = document.getElementById('admin-phone')
     }
 }
 
-async function redeemSubscriptionCode(code) {
-    try {
-        const response = await fetch('/api/redeem', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: code.trim(), deviceId: getDeviceId() })
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'فشل التحقق');
-        localStorage.setItem('subscriptionEndDate', result.subscriptionEndDate);
-        alert("✅ تم التفعيل!");
-        updateDashboardUI();
-    } catch (error) {
-        showError({ message: error.message || 'فشل التحقق من كود الاشتراك.', retry: () => redeemSubscriptionCode(code) });
-    }
-}
-
 // ---- Form Handlers ----
 function handleOnboardingSubmit(e) {
     e.preventDefault();
@@ -1444,8 +1425,7 @@ function handleOnboardingSubmit(e) {
         age: document.getElementById('input-age').value,
         gender: document.getElementById('input-gender').value,
         goal: document.getElementById('select-goal').value,
-        activity: document.getElementById('select-activity').value,
-        apiKey: document.getElementById('input-api-key').value
+        activity: document.getElementById('select-activity').value
     });
     logEvent('onboarding_completed', { step: 2 });
     switchTab('sec-dashboard');
@@ -1519,7 +1499,7 @@ async function verifyAdmin() {
 }
 
 async function recordAppOpen() {
-    const user = window.NGYM_MODULAR_AUTH?.auth?.currentUser
+    const user = window.NGYM_AUTH?.auth?.currentUser
         || window.firebase?.auth?.()?.currentUser;
     if (!user?.uid) return;
 
@@ -1585,9 +1565,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         showToast('أنت غير متصل بالإنترنت.', 'warning');
     });
 
-    // DEPRECATED: Google Authentication additions retained for rollback compatibility.
     function getAuthenticatedUid() {
-        return window.NGYM_MODULAR_AUTH?.auth?.currentUser?.uid
+        return window.NGYM_AUTH?.auth?.currentUser?.uid
             || window.firebase?.auth?.()?.currentUser?.uid
             || localStorage.getItem('ngym_user_id')
             || null;
@@ -1617,30 +1596,6 @@ document.addEventListener('DOMContentLoaded', async function () {
             const users = db.collection('users');
             const userRef = users.doc(uid);
 
-            // 1. Migration أولاً — انسخ فقط بيانات الاشتراك
-            const oldDeviceId = localStorage.getItem('ngym_device_id');
-            if (oldDeviceId && oldDeviceId !== uid) {
-                try {
-                    const oldUserRef = users.doc(oldDeviceId);
-                    const oldUserDoc = await oldUserRef.get();
-                    if (oldUserDoc.exists) {
-                        const oldData = oldUserDoc.data();
-                        await userRef.set({
-                            subscriptionEndDate: oldData.subscriptionEndDate || null,
-                            trialEndDate: oldData.trialEndDate || null,
-                            migratedFrom: oldDeviceId,
-                            migratedAt: now.toISOString()
-                        }, { merge: true });
-                        await oldUserRef.delete();
-                        logEvent('migration', { from: 'device', to: 'uid' });
-                    }
-                    localStorage.removeItem('ngym_device_id');
-                } catch (migrationError) {
-                    console.error('تعذر ترحيل بيانات الجهاز القديم:', migrationError);
-                }
-            }
-
-            // 2. اقرأ الوثيقة بعد Migration
             const currentUserDoc = await userRef.get();
 
             // 3. البيانات الأساسية دائماً
@@ -1671,7 +1626,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     async function signInWithGoogle() {
-        const authApi = window.NGYM_MODULAR_AUTH;
+        const authApi = window.NGYM_AUTH;
         const errorElement = document.getElementById('auth-error');
         const button = document.getElementById('google-signin-btn');
         if (!authApi) {
@@ -1700,7 +1655,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     window.signInWithGoogle = signInWithGoogle;
 
     function initializeGoogleAuthentication() {
-        const authApi = window.NGYM_MODULAR_AUTH;
+        const authApi = window.NGYM_AUTH;
         const button = document.getElementById('google-signin-btn');
         if (button) button.addEventListener('click', signInWithGoogle);
         const signoutButton = document.getElementById('signout-btn');
@@ -1718,7 +1673,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     async function handleSignOut() {
-        const authApi = window.NGYM_MODULAR_AUTH;
+        const authApi = window.NGYM_AUTH;
         if (!authApi) return;
         try {
             await authApi.signOut(authApi.auth);
@@ -1745,7 +1700,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                 if (uid) {
                     body.uid = uid;
                     body.deviceId = body.deviceId || getDeviceId();
-                    const token = await window.NGYM_MODULAR_AUTH?.auth?.currentUser?.getIdToken();
+                    const token = await window.NGYM_AUTH?.auth?.currentUser?.getIdToken();
                     const headers = new Headers(init.headers || {});
                     headers.set('Content-Type', 'application/json');
                     if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -1793,10 +1748,6 @@ document.addEventListener('DOMContentLoaded', async function () {
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape') closeExerciseGifModal();
     });
-    document.getElementById('renew-btn')?.addEventListener('click', function() {
-        const code = prompt('أدخل كود التفعيل:');
-        if (code) redeemSubscriptionCode(code);
-    });
     document.getElementById('install-app-btn')?.addEventListener('click', handleInstallApp);
     if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
         document.getElementById('install-app-btn')?.classList.add('hidden');
@@ -1808,8 +1759,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 });
 
 
-// Phone registration migration. The Google flow above is retained as // DEPRECATED
-        // compatibility code, but anonymous Firebase identities are now used for all users.
+// Phone registration uses anonymous Firebase identities for all users.
         function normalizePhone(value) {
             const digits = String(value || '').replace(/\D/g, '');
             if (digits.startsWith('00')) return `+${digits.slice(2)}`;
@@ -1831,7 +1781,7 @@ document.addEventListener('DOMContentLoaded', async function () {
             });
         }
         async function authHeaders() {
-            const user = window.NGYM_MODULAR_AUTH?.auth?.currentUser;
+            const user = window.NGYM_AUTH?.auth?.currentUser;
             const token = user ? await user.getIdToken() : '';
             return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
         }
@@ -1841,7 +1791,7 @@ document.addEventListener('DOMContentLoaded', async function () {
             const phone = normalizePhone(input?.value);
             if (!validatePhone(phone)) return phoneAuthError('يرجى إدخال رقم صحيح مثل +970 5X XXX XXXX');
             try {
-                const authApi = window.NGYM_MODULAR_AUTH;
+                const authApi = window.NGYM_AUTH;
                 await authApi.ensureAnonymousAuth();
                 const response = await fetch('/api/register', { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ phone }) });
                 const result = await response.json();
@@ -1893,6 +1843,11 @@ document.addEventListener('DOMContentLoaded', async function () {
                 if (!response.ok) throw new Error(result.error || 'تعذر تفعيل الكود');
                 if (!result.subscriptionEndDate) throw new Error('تم قبول الطلب لكن لم تصل صلاحية الاشتراك');
                 localStorage.setItem('subscriptionEndDate', result.subscriptionEndDate);
+                window.ngymSubscription = {
+                    ...(window.ngymSubscription || {}),
+                    subscriptionEndDate: result.subscriptionEndDate,
+                    isCoachActive: true
+                };
                 if (input) input.value = '';
                 setFeedback('تم تفعيل الاشتراك بنجاح');
                 if (form?.id === 'code-section') setPhoneAuthVisible(false);
@@ -1910,6 +1865,13 @@ document.addEventListener('DOMContentLoaded', async function () {
         async function checkSubscriptionFromServer() {
             try {
                 const response = await fetch('/api/check-subscription', { method: 'POST', headers: await authHeaders(), body: '{}', cache: 'no-store' });
+                if (response.status === 404) {
+                    window.ngymSubscription = { trialEndDate: null, subscriptionEndDate: null, isCoachActive: false };
+                    localStorage.removeItem('trialEndDate');
+                    localStorage.removeItem('subscriptionEndDate');
+                    await updateSubscriptionUI();
+                    return;
+                }
                 if (!response.ok) return;
                 const result = await response.json();
                 if (result.trialEndDate) localStorage.setItem('trialEndDate', result.trialEndDate);
@@ -1935,7 +1897,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                 const message = encodeURIComponent('مرحباً، أريد تفعيل NGym لرقمي ' + phone);
                 window.open(`https://wa.me/972569699311?text=${message}`, '_blank');
             });
-            const authApi = window.NGYM_MODULAR_AUTH;
+            const authApi = window.NGYM_AUTH;
             if (!authApi) return;
             authApi.onAuthStateChanged(authApi.auth, async user => {
                 splashAuthReady = true;
