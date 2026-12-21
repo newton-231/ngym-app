@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const admin = require('firebase-admin');
+const PAGE_SIZE = 500;
 
 function getDatabase() {
     if (!admin.apps.length) {
@@ -40,16 +41,9 @@ module.exports = async function handler(req, res) {
     }
 
     try {
-        const snapshot = await getDatabase().collection('users')
-            .where('fcmToken', '!=', null)
-            .limit(100)
-            .get();
-        const tokens = snapshot.docs
-            .map(doc => doc.data()?.fcmToken)
-            .filter(token => typeof token === 'string' && token.trim());
-
-        const results = await Promise.allSettled(tokens.map(token => admin.messaging().send({
-            token,
+        const users = getDatabase().collection('users');
+        const messaging = admin.messaging();
+        const notification = {
             notification: {
                 title: 'NGym',
                 body: '💪 حان وقت تمرينك اليومي في NGym!'
@@ -57,11 +51,41 @@ module.exports = async function handler(req, res) {
             webpush: {
                 fcmOptions: { link: '/' }
             }
-        })));
-        const sent = results.filter(result => result.status === 'fulfilled').length;
-        const failed = results.length - sent;
+        };
+        let lastDocument = null;
+        let eligible = 0;
+        let sent = 0;
+        let failed = 0;
 
-        return res.status(200).json({ success: true, eligible: tokens.length, sent, failed });
+        while (true) {
+            let query = users
+            .where('fcmToken', '!=', null)
+            .limit(PAGE_SIZE);
+            if (lastDocument) query = query.startAfter(lastDocument);
+
+            const snapshot = await query.get();
+            if (snapshot.empty) break;
+            lastDocument = snapshot.docs[snapshot.docs.length - 1];
+
+            const tokens = snapshot.docs
+                .map(doc => doc.data()?.fcmToken)
+                .filter(token => typeof token === 'string' && token.trim())
+                .map(token => token.trim());
+            eligible += tokens.length;
+
+            if (tokens.length) {
+                const result = await messaging.sendEachForMulticast({
+                    ...notification,
+                    tokens
+                });
+                sent += result.successCount;
+                failed += result.failureCount;
+            }
+
+            if (snapshot.docs.length < PAGE_SIZE) break;
+        }
+
+        return res.status(200).json({ success: true, eligible, sent, failed });
     } catch (error) {
         console.error('Daily reminder cron error:', error);
         return res.status(500).json({ error: 'تعذر إرسال التذكيرات اليومية' });

@@ -1,1 +1,7 @@
 scripts/source/
+node_modules/
+.env*
+!.env.example
+*.bak
+npm-debug.log*
+.vercel/

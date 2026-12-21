@@ -5,6 +5,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const admin = require('firebase-admin');
+const { consumeRateLimit, getClientIp } = require('../lib/rate-limit');
 
 let fullExercises = null;
 function loadExerciseCatalog() {
@@ -60,19 +62,9 @@ const MUSCLE_KEYWORDS = {
     cardio: ['cardio', 'cardiovascular', 'كارديو', 'قلب']
 };
 
-const rateLimitMap = new Map();
 const RATE_LIMIT = 20;
 const WINDOW_MS = 60 * 60 * 1000;
-const securityLogAttempts = new Map();
-const uidRateLimitMap = new Map();
 const UID_RATE_LIMIT = 60;
-
-setInterval(() => {
-    const now = Date.now();
-    for (const [ip, entry] of rateLimitMap.entries()) {
-        if (entry.resetAt < now) rateLimitMap.delete(ip);
-    }
-}, 10 * 60 * 1000);
 
 function getRelevantExercises(userMessage, maxCount = 25) {
     const all = loadExerciseCatalog();
@@ -183,36 +175,27 @@ module.exports = async function handler(req, res) {
     }
     const uid = await verifyFirebaseRequest(req, res);
     if (!uid) return;
-    const uidNow = Date.now();
-    let uidEntry = uidRateLimitMap.get(uid);
-    if (!uidEntry || uidEntry.resetAt < uidNow) {
-        uidEntry = { count: 0, resetAt: uidNow + WINDOW_MS };
-        uidRateLimitMap.set(uid, uidEntry);
-    } else if (uidEntry.count >= UID_RATE_LIMIT) {
-        return res.status(429).json({
-            error: 'تجاوزت الحد المسموح. حاول لاحقاً.',
-            retryAfter: Math.ceil((uidEntry.resetAt - Date.now()) / 1000)
-        });
-    }
-    uidEntry.count += 1;
-
-    const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim()
-        || req.headers['x-real-ip']
-        || req.socket?.remoteAddress
-        || 'unknown';
-    const now = Date.now();
-    let entry = rateLimitMap.get(ip);
-    if (!entry || entry.resetAt < now) {
-        entry = { count: 0, resetAt: now + WINDOW_MS };
-        rateLimitMap.set(ip, entry);
-    } else if (entry.count >= RATE_LIMIT) {
-        return res.status(429).json({
-            error: 'لقد تجاوزت الحد المسموح. حاول لاحقاً.',
-            retryAfter: Math.ceil((entry.resetAt - Date.now()) / 1000)
-        });
-    }
+    const db = admin.firestore();
+    const ip = getClientIp(req);
 
     try {
+        const [uidLimit, ipLimit] = await Promise.all([
+            consumeRateLimit(db, `chat:uid:${uid}`, UID_RATE_LIMIT, WINDOW_MS),
+            consumeRateLimit(db, `chat:ip:${ip}`, RATE_LIMIT, WINDOW_MS)
+        ]);
+        if (!uidLimit.allowed) {
+            return res.status(429).json({
+                error: 'تجاوزت الحد المسموح. حاول لاحقاً.',
+                retryAfter: uidLimit.retryAfter
+            });
+        }
+        if (!ipLimit.allowed) {
+            return res.status(429).json({
+                error: 'لقد تجاوزت الحد المسموح. حاول لاحقاً.',
+                retryAfter: ipLimit.retryAfter
+            });
+        }
+
         // قراءة الجسم
         let body = req.body;
         if (typeof body === 'string') {
@@ -222,14 +205,6 @@ module.exports = async function handler(req, res) {
 
         // فحص الاشتراك من Firestore فقط. لا نثق بأي بيانات اشتراك من العميل.
         try {
-            const admin = require('firebase-admin');
-            if (!admin.apps.length) {
-                const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '{}');
-                admin.initializeApp({
-                    credential: admin.credential.cert(serviceAccount)
-                });
-            }
-            const db = admin.firestore();
             const userDoc = await db.collection('users').doc(uid).get();
             if (!userDoc.exists) {
                 await logSecurityFailure(db, uid, 'المستخدم غير موجود', req);
@@ -254,8 +229,6 @@ module.exports = async function handler(req, res) {
             console.error('Firestore Check Error:', firestoreError);
             return res.status(503).json({ error: 'تعذر التحقق من الاشتراك' });
         }
-
-        console.log('📥 البيانات المستلمة:', JSON.stringify(body));
 
         console.log('📥 البيانات المستلمة:', JSON.stringify(body).substring(0, 500));
         // استخراج النص
@@ -350,7 +323,6 @@ module.exports = async function handler(req, res) {
         // 6. إرجاع النتيجة
         // ==========================================
         if (succeeded && replyText) {
-            entry.count += 1;
             return res.status(200).json({ reply: replyText });
         }
 
@@ -375,41 +347,23 @@ function parseFirestoreDate(value) {
 
 async function logSecurityFailure(db, uid, reason, req = null) {
     if (!uid) return;
-    const now = Date.now();
-    const ip = req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim()
-        || req?.headers?.['x-real-ip']
-        || req?.socket?.remoteAddress
-        || 'unknown';
-    const attempt = securityLogAttempts.get(ip) || { count: 0, resetAt: now + 60 * 60 * 1000 };
-    if (attempt.resetAt <= now) {
-        attempt.count = 0;
-        attempt.resetAt = now + 60 * 60 * 1000;
-    }
-    if (attempt.count >= 5) {
-        console.warn('تم تجاوز حد تسجيل المحاولات الأمنية:', ip);
-        return;
-    }
-    attempt.count += 1;
-    securityLogAttempts.set(ip, attempt);
-    if (Math.random() > 0.1) return;
+    const ip = getClientIp(req || { headers: {}, socket: {} });
     try {
+        const limit = await consumeRateLimit(db, `security-log:chat:${ip}`, 5, WINDOW_MS);
+        if (!limit.allowed) {
+            console.warn('تم تجاوز حد تسجيل المحاولات الأمنية:', ip);
+            return;
+        }
+        if (Math.random() > 0.1) return;
         await db.collection('security_logs').add({
             uid: uid || null,
             reason,
-            date: new Date().toISOString()
+            date: admin.firestore.Timestamp.now()
         });
-        // TODO: Configure a Firestore TTL policy on security_logs.date.
     } catch (error) {
         console.error('تعذر تسجيل محاولة أمنية فاشلة:', error);
     }
 }
-
-// Authentication and subscription checks are based only on the Firestore user document.
-const legacyChatHandler = module.exports;
-module.exports = async function authenticatedChatHandler(req, res) {
-    if (req.method !== 'POST') return legacyChatHandler(req, res);
-    return legacyChatHandler(req, res);
-};
 
 async function verifyFirebaseRequest(req, res) {
     const authorization = req.headers.authorization || '';
@@ -418,7 +372,6 @@ async function verifyFirebaseRequest(req, res) {
         return null;
     }
     try {
-        const admin = require('firebase-admin');
         if (!admin.apps.length) {
             const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '{}');
             admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });

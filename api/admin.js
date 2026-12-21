@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { consumeRateLimit, getClientIp } = require('../lib/rate-limit');
 
 function normalizePhone(value) {
     const digits = String(value || '').replace(/\D/g, '');
@@ -59,7 +60,22 @@ module.exports = async (req, res) => {
             if (!process.env.ADMIN_SECRET || !process.env.ADMIN_PASSWORD) {
                 return res.status(500).json({ error: 'Admin secrets are not configured' });
             }
-            if (req.method !== 'POST' || body.password !== process.env.ADMIN_PASSWORD) {
+            if (req.method !== 'POST') {
+                return res.status(401).json({ error: 'كلمة المرور غير صحيحة' });
+            }
+            const loginLimit = await consumeRateLimit(
+                getAdminApp().firestore(),
+                `admin-login:${getClientIp(req)}`,
+                10,
+                60 * 60 * 1000
+            );
+            if (!loginLimit.allowed) {
+                return res.status(429).json({
+                    error: 'محاولات كثيرة، حاول لاحقاً',
+                    retryAfter: loginLimit.retryAfter
+                });
+            }
+            if (body.password !== process.env.ADMIN_PASSWORD) {
                 return res.status(401).json({ error: 'كلمة المرور غير صحيحة' });
             }
             return res.status(200).json({ token: signToken() });
@@ -74,8 +90,10 @@ module.exports = async (req, res) => {
         }
 
         if (action === 'generate' && req.method === 'POST') {
-            const requestedDays = Number.parseInt(body.days, 10) || 30;
-            const days = [30, 90, 365].includes(requestedDays) ? requestedDays : 30;
+            const requestedDays = Number(body.days);
+            const days = Number.isInteger(requestedDays) && requestedDays >= 1 && requestedDays <= 365
+                ? requestedDays
+                : 30;
             if (!String(body.phone || '').trim().startsWith('+')) return res.status(400).json({ error: 'رقم الهاتف يجب أن يكون بصيغة دولية' });
             const phone = normalizePhone(body.phone);
             if (!phone) return res.status(400).json({ error: 'رقم الهاتف غير صالح ومطلوب' });

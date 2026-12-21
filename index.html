@@ -2,28 +2,34 @@
 <html lang="ar" dir="rtl" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
     <meta name="description" content="NGym تطبيق اللياقة الذكي للتدريب والتغذية ومتابعة التقدم مع مدرب ذكي.">
+    <link rel="canonical" href="https://ngym-app.vercel.app/">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/ngym.svg">
+    <link rel="apple-touch-icon" href="/assets/icons/ngym-180.png">
+    <link rel="stylesheet" href="/assets/css/tailwind.css">
+    <link rel="stylesheet" href="/style.css">
     <meta property="og:title" content="NGym - تطبيق اللياقة الذكي">
     <meta property="og:description" content="خطط تدريب وتغذية مخصصة ومتابعة تقدمك مع NGym.">
-    <meta property="og:image" content="https://cdn-icons-png.flaticon.com/512/2964/2964514.png">
+    <meta property="og:url" content="https://ngym-app.vercel.app/">
+    <meta property="og:image" content="https://ngym-app.vercel.app/assets/icons/ngym-512.png">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="NGym - تطبيق اللياقة الذكي">
-    <meta name="twitter:image" content="https://cdn-icons-png.flaticon.com/512/2964/2964514.png">
+    <meta name="twitter:description" content="خطط تدريب وتغذية مخصصة ومتابعة تقدمك مع NGym.">
+    <meta name="twitter:image" content="https://ngym-app.vercel.app/assets/icons/ngym-512.png">
     <title>NGym - تطبيق اللياقة الذكي</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        brand: { DEFAULT: '#10b981', dark: '#059669', light: '#34d399' }
-                    }
-                }
-            }
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            "name": "NGym",
+            "url": "https://ngym-app.vercel.app/",
+            "applicationCategory": "HealthApplication",
+            "operatingSystem": "Web",
+            "description": "تطبيق اللياقة الذكي للتدريب والتغذية ومتابعة التقدم مع مدرب ذكي."
         }
     </script>
     <!-- FontAwesome Icons -->
@@ -55,7 +61,6 @@
     </script>
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap');
         body { font-family: 'Cairo', sans-serif; background: #0f172a; }
         
         .muscle-group { transition: all 0.5s ease; fill: #334155; cursor: pointer; }
@@ -136,8 +141,8 @@
         <div class="flex items-center gap-2 cursor-pointer" id="app-logo">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-300 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg shadow-emerald-500/20">N</div>
             <div>
-                <h1 class="font-bold text-base tracking-wide text-emerald-400 leading-none">NGym <span class="text-[10px] text-slate-400 font-normal border border-slate-700 px-1 rounded">PRO</span></h1>
-                <span class="text-[10px] text-slate-400 block mt-0.5">مساعدك الرياضي الذكي</span>
+                <h1 class="font-bold text-base tracking-wide text-emerald-400 leading-none">NGym <span class="text-xs text-slate-300 font-normal border border-slate-700 px-1 rounded">PRO</span></h1>
+                <span class="text-xs text-slate-300 block mt-0.5">مساعدك الرياضي الذكي</span>
             </div>
         </div>
         <div class="flex items-center gap-2">
@@ -157,32 +162,32 @@
     <main class="max-w-md mx-auto p-4 space-y-5">
 
         <!-- أزرار التنقل (Nav Tabs) -->
-        <div class="flex bg-slate-900 p-1 rounded-2xl border border-slate-800 text-xs font-bold text-slate-400 shadow-inner">
-            <button onclick="switchTab('sec-dashboard')" id="tab-dashboard" class="nav-btn flex-1 py-2.5 rounded-xl text-emerald-400 bg-slate-800 shadow transition flex items-center justify-center gap-1.5">
+        <div role="tablist" aria-label="أقسام التطبيق" class="flex bg-slate-900 p-1 rounded-2xl border border-slate-800 text-xs font-bold text-slate-400 shadow-inner">
+            <button type="button" role="tab" aria-selected="true" aria-controls="sec-dashboard" onclick="switchTab('sec-dashboard')" id="tab-dashboard" class="nav-btn flex-1 py-2.5 rounded-xl text-emerald-400 bg-slate-800 shadow transition flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-chart-pie"></i> الرئيسية
             </button>
-            <button onclick="switchTab('sec-workouts')" id="tab-workouts" class="nav-btn flex-1 py-2.5 rounded-xl hover:text-slate-200 transition flex items-center justify-center gap-1.5">
+            <button type="button" role="tab" aria-selected="false" aria-controls="sec-workouts" onclick="switchTab('sec-workouts')" id="tab-workouts" class="nav-btn flex-1 py-2.5 rounded-xl hover:text-slate-200 transition flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-dumbbell"></i> التمارين
             </button>
-            <button onclick="switchTab('sec-coach')" id="tab-coach" class="nav-btn flex-1 py-2.5 rounded-xl hover:text-slate-200 transition flex items-center justify-center gap-1.5">
+            <button type="button" role="tab" aria-selected="false" aria-controls="sec-coach" onclick="switchTab('sec-coach')" id="tab-coach" class="nav-btn flex-1 py-2.5 rounded-xl hover:text-slate-200 transition flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-robot"></i> المدرب <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             </button>
-            <button onclick="switchTab('sec-reminders')" id="tab-reminders" class="nav-btn flex-1 py-2.5 rounded-xl hover:text-slate-200 transition flex items-center justify-center gap-1.5">
+            <button type="button" role="tab" aria-selected="false" aria-controls="sec-reminders" onclick="switchTab('sec-reminders')" id="tab-reminders" class="nav-btn flex-1 py-2.5 rounded-xl hover:text-slate-200 transition flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-bell"></i> التنبيهات
             </button>
         </div>
 
         <!-- تبويب الرئيسية -->
-        <section id="sec-dashboard" class="tab-content space-y-5">
+        <section id="sec-dashboard" role="tabpanel" aria-labelledby="tab-dashboard" class="tab-content space-y-5">
             <div id="subscription-banner" class="bg-slate-800 border border-slate-700 rounded-2xl p-3 text-center text-xs subscription-badge">
-                <span id="subscription-status">⏳ جاري التحميل...</span>
+                <span id="subscription-status">⏳ جارٍ التحقق من الاشتراك...</span>
                 <button id="renew-btn" class="hidden bg-emerald-600 text-slate-950 px-3 py-1 rounded-lg font-bold text-xs ml-2">تجديد الاشتراك</button>
             </div>
             <div id="subscription-status-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <h3 class="text-sm font-bold text-emerald-400">حالة الاشتراك</h3>
                 <div class="mt-2 flex justify-between text-xs text-slate-300">
-                    <span id="days-remaining">30 يوم متبقي</span>
-                    <span id="subscription-type">تجربة مجانية</span>
+                    <span id="days-remaining">جارٍ التحقق...</span>
+                    <span id="subscription-type">جارٍ التحقق...</span>
                 </div>
             </div>
 
@@ -192,7 +197,7 @@
                         <i class="fa-solid fa-trophy"></i>
                     </div>
                     <div>
-                        <span class="text-[10px] text-slate-400 block mb-0.5">الرتبة الحالية</span>
+                        <span class="text-xs text-slate-300 block mb-0.5">الرتبة الحالية</span>
                         <h3 id="user-rank" class="font-bold text-sm text-emerald-400">جاري التحميل...</h3>
                     </div>
                 </div>
@@ -209,21 +214,21 @@
                     </svg>
                     <div class="absolute flex flex-col items-center">
                         <span id="remaining-calories" class="text-3xl font-extrabold text-white font-mono">0</span>
-                        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mt-0.5">سعرة متبقية</span>
+                        <span class="text-xs uppercase tracking-wider text-slate-300 font-semibold mt-0.5">سعرة متبقية</span>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-3 gap-2 mt-5 pt-4 border-t border-slate-800/80 text-center text-xs">
                     <div class="bg-slate-950/50 p-2 rounded-xl border border-slate-800/50">
-                        <span class="text-slate-400 block text-[10px] mb-0.5">الهدف اليومي</span>
+                        <span class="text-slate-300 block text-xs mb-0.5">الهدف اليومي</span>
                         <span id="target-calories" class="font-bold text-slate-200 font-mono">0</span>
                     </div>
                     <div class="bg-slate-950/50 p-2 rounded-xl border border-slate-800/50">
-                        <span class="text-slate-400 block text-[10px] mb-0.5">المأكول</span>
+                        <span class="text-slate-300 block text-xs mb-0.5">المأكول</span>
                         <span id="eaten-calories" class="font-bold text-emerald-400 font-mono">0</span>
                     </div>
                     <div class="bg-slate-950/50 p-2 rounded-xl border border-slate-800/50">
-                        <span class="text-slate-400 block text-[10px] mb-0.5" title="السعرات المحروقة لا تُضاف إلى هدفك">المحروق</span>
+                        <span class="text-slate-300 block text-xs mb-0.5" title="السعرات المحروقة لا تُضاف إلى هدفك">المحروق</span>
                         <span id="burned-calories" class="font-bold text-amber-400 font-mono">0</span>
                     </div>
                 </div>
@@ -269,10 +274,10 @@
                     <h4 class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                         <i class="fa-solid fa-child-reaching text-emerald-400"></i> خريطة العضلات المستهدفة
                     </h4>
-                    <span class="text-[10px] bg-slate-800 text-emerald-400 px-2 py-0.5 rounded-full border border-slate-700">مباشر</span>
+                    <span class="text-xs bg-slate-800 text-emerald-400 px-2 py-0.5 rounded-full border border-slate-700">مباشر</span>
                 </div>
                 <div class="w-32 h-52 mx-auto relative py-2">
-                    <svg viewBox="0 0 100 200" class="w-full h-full">
+                    <svg viewBox="0 0 100 200" class="w-full h-full" role="img" aria-label="خريطة العضلات المستهدفة">
                         <circle cx="50" cy="20" r="12" fill="#475569" />
                         <path id="muscle-chest" class="muscle-group" d="M 35,42 Q 50,45 65,42 L 63,60 Q 50,62 37,60 Z" />
                         <path id="muscle-abs" class="muscle-group" d="M 38,63 Q 50,65 62,63 L 60,95 Q 50,97 40,95 Z" />
@@ -281,15 +286,15 @@
                         <path id="muscle-legs" class="muscle-group" d="M 38,98 Q 48,98 48,145 L 40,180 L 32,180 L 35,120 Z M 62,98 Q 52,98 52,145 L 60,180 L 68,180 L 65,120 Z" />
                     </svg>
                 </div>
-                <p class="text-[11px] text-slate-400 mt-1">تضيء العضلة تلقائياً باللون الأخضر فور تسجيل تمرينها اليوم</p>
+                <p class="text-xs text-slate-300 mt-1">تضيء العضلة تلقائياً باللون الأخضر فور تسجيل تمرينها اليوم</p>
             </div>
         </section>
 
         <!-- تبويب التمارين -->
-        <section id="sec-workouts" class="tab-content hidden-tab space-y-4">
+        <section id="sec-workouts" role="tabpanel" aria-labelledby="tab-workouts" class="tab-content hidden-tab space-y-4">
             <div class="flex justify-between items-center px-1">
                 <h3 class="text-sm font-bold text-slate-200">مكتبة التمارين الرياضية</h3>
-                <span class="text-[11px] text-slate-400">اختر التمرين وسجل جولاتك</span>
+                <span class="text-xs text-slate-300">اختر التمرين وسجل جولاتك</span>
             </div>
 
             <input id="workout-search" type="search" placeholder="ابحث بالعربية أو الإنجليزية..." aria-label="البحث عن تمرين"
@@ -316,7 +321,7 @@
         </section>
 
         <!-- تبويب المدرب الذكي -->
-        <section id="sec-coach" class="tab-content hidden-tab space-y-3 flex flex-col h-[calc(100vh-180px)]">
+        <section id="sec-coach" role="tabpanel" aria-labelledby="tab-coach" class="tab-content hidden-tab space-y-3 flex flex-col h-[calc(100vh-180px)]">
             <div id="pending-status" class="mb-2"></div>
             
             <div id="chat-messages" class="flex-1 overflow-y-auto space-y-3 p-1 text-xs"></div>
@@ -333,7 +338,7 @@
 
             <div id="image-preview-container" class="hidden relative w-16 h-16 rounded-xl overflow-hidden border-2 border-emerald-500 shadow-md">
                 <img id="image-preview" src="" class="w-full h-full object-cover">
-                <button id="remove-image-btn" class="absolute top-0 right-0 bg-red-600 text-white w-5 h-5 rounded-bl flex items-center justify-center text-xs font-bold">×</button>
+                <button id="remove-image-btn" type="button" aria-label="إزالة الصورة المرفقة" class="absolute top-0 right-0 bg-red-600 text-white w-5 h-5 rounded-bl flex items-center justify-center text-xs font-bold">×</button>
             </div>
 
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2 flex items-center gap-2 shadow-lg">
@@ -352,7 +357,7 @@
         </section>
 
         <!-- تبويب التنبيهات -->
-        <section id="sec-reminders" class="tab-content hidden-tab space-y-5">
+        <section id="sec-reminders" role="tabpanel" aria-labelledby="tab-reminders" class="tab-content hidden-tab space-y-5">
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <h3 class="text-sm font-bold text-emerald-400 flex items-center gap-2">
                     <i class="fa-solid fa-clock"></i> تذكير التمرين اليومي
@@ -405,7 +410,7 @@
         <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-2xl">
             <div class="flex justify-between items-center border-b border-slate-800 pb-3">
                 <h3 class="font-bold text-sm text-emerald-400"><i class="fa-solid fa-gear"></i> الإعدادات</h3>
-                <button onclick="closeModal('settings-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
+                <button type="button" aria-label="إغلاق الإعدادات" onclick="closeModal('settings-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
             </div>
             <p class="text-xs text-slate-400">يمكنك حذف بيانات التطبيق المحفوظة على هذا الجهاز.</p>
             <div class="grid grid-cols-2 gap-2">
@@ -422,7 +427,7 @@
                     <i class="fa-brands fa-whatsapp"></i> الدعم عبر واتساب
                 </button>
             </div>
-            <div class="space-y-1 text-center text-[11px] text-slate-400">
+            <div class="space-y-1 text-center text-xs text-slate-300">
                 <p>نسخة التطبيق: <strong id="app-version" class="text-slate-200">...</strong></p>
                 <p id="last-visit">آخر زيارة: جاري التحميل...</p>
             </div>
@@ -470,7 +475,7 @@
         <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
             <div class="flex justify-between items-center border-b border-slate-800 pb-3">
                 <h3 class="font-bold text-sm text-emerald-400 flex items-center gap-2"><i class="fa-solid fa-user-pen"></i> البيانات الشخصية والهدف</h3>
-                <button onclick="closeModal('onboarding-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
+                <button type="button" aria-label="إغلاق إعداد البيانات الشخصية" onclick="closeModal('onboarding-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
             </div>
             <form id="onboarding-form" onsubmit="handleOnboardingSubmit(event)" class="space-y-3 text-xs">
                 <div><label class="block text-slate-400 mb-1">الوزن الحالي (كجم)</label><input type="number" step="0.1" id="input-weight" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:border-emerald-500 focus:outline-none"></div>
@@ -499,10 +504,6 @@
                         <option value="1.725">نشاط عالٍ (6-7 أيام تمرين)</option>
                     </select>
                 </div>
-                <div>
-                    <label class="block text-emerald-400 mb-1 font-semibold flex items-center gap-1"><i class="fa-solid fa-key"></i> Gemini API Key (اختياري)</label>
-                    <input type="password" id="input-api-key" placeholder="AIzaSy..." class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:border-emerald-500 focus:outline-none font-mono">
-                </div>
                 <button type="submit" class="w-full btn-primary py-3 rounded-xl text-xs transition shadow-lg shadow-emerald-600/20">حفظ البيانات والتحديث</button>
             </form>
         </div>
@@ -513,7 +514,7 @@
         <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-2xl">
             <div class="flex justify-between items-center border-b border-slate-800 pb-3">
                 <h3 class="font-bold text-sm text-emerald-400 flex items-center gap-2"><i class="fa-solid fa-utensils"></i> تسجيل وجبة جديدة</h3>
-                <button onclick="closeModal('meal-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
+                <button type="button" aria-label="إغلاق تسجيل الوجبة" onclick="closeModal('meal-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
             </div>
             <form id="quick-meal-form" onsubmit="handleMealSubmit(event)" class="space-y-3 text-xs">
                 <div><label class="block text-slate-400 mb-1">السعرات الحرارية (Kcal)</label><input type="number" id="meal-calories" placeholder="مثال: 450" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:border-emerald-500 focus:outline-none font-mono"></div>
@@ -534,7 +535,7 @@
                 <h3 class="font-bold text-sm text-emerald-400 flex items-center gap-2">
                     <i class="fa-solid fa-dumbbell"></i> تسجيل التمرين
                 </h3>
-                <button onclick="closeModal('exercise-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
+                <button type="button" aria-label="إغلاق تسجيل التمرين" onclick="closeModal('exercise-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
             </div>
             <form id="exercise-form" onsubmit="handleExerciseSubmit(event)" class="space-y-3 text-xs">
                 <div>
@@ -594,7 +595,7 @@
                 <h3 class="font-bold text-sm text-emerald-400 flex items-center gap-2">
                     <i class="fa-solid fa-lock"></i> لوحة المشرف
                 </h3>
-                <button onclick="closeModal('admin-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
+                <button type="button" aria-label="إغلاق لوحة المشرف" onclick="closeModal('admin-modal')" class="text-slate-400 hover:text-white text-lg">×</button>
             </div>
             
             <div id="admin-login-section">
@@ -610,7 +611,7 @@
                 <div class="flex gap-2">
                     <label for="admin-phone" class="sr-only">رقم هاتف العميل</label>
                     <input type="tel" id="admin-phone" placeholder="+970 5X XXX XXXX" required class="flex-1 bg-slate-800 border border-slate-700 rounded-xl p-1.5 text-xs text-center" dir="ltr">
-                    <input type="number" id="code-duration" value="30" placeholder="الأيام" class="w-20 bg-slate-800 border border-slate-700 rounded-xl p-1.5 text-xs text-center">
+                    <input type="number" id="code-duration" value="30" min="1" max="365" placeholder="الأيام" class="w-20 bg-slate-800 border border-slate-700 rounded-xl p-1.5 text-xs text-center">
                     <button id="generate-code-btn" class="flex-1 bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs font-semibold">
                         توليد كود
                     </button>
@@ -622,44 +623,20 @@
     </div>
 
     <script src="app.js"></script>
-</body>
-</html>
 
-<!-- DEPRECATED: Google Authentication additions are retained for rollback compatibility. -->
-<script type="module">
-    import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
-    import {
-        getAuth,
-        signInWithPopup,
-        signInAnonymously,
-        signOut,
-        GoogleAuthProvider,
-        onAuthStateChanged
-    } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
-
-    const authConfig = {
-        apiKey: 'AIzaSyDDZ6DRL_7n8gHaJH3I14ULAIKsUsT90Xw',
-        authDomain: 'ngym-app.firebaseapp.com',
-        projectId: 'ngym-app',
-        storageBucket: 'ngym-app.firebasestorage.app',
-        messagingSenderId: '1048781288073',
-        appId: '1:1048781288073:web:bf9cc9368331eabaf6cc58'
-    };
-    const modularApp = getApps().length ? getApps()[0] : initializeApp(authConfig, 'ngym-modular');
-    const modularAuth = getAuth(modularApp);
-    const provider = new GoogleAuthProvider();
-
-    window.NGYM_MODULAR_AUTH = {
-        auth: modularAuth,
-        signInAnonymously,
+<script>
+    const compatAuth = firebase.auth();
+    window.NGYM_AUTH = {
+        auth: compatAuth,
+        signInAnonymously: auth => auth.signInAnonymously(),
         ensureAnonymousAuth: async () => {
-            const user = modularAuth.currentUser || (await signInAnonymously(modularAuth)).user;
+            const user = compatAuth.currentUser || (await compatAuth.signInAnonymously()).user;
             return user.uid;
         },
-        signInWithPopup,
-        signOut,
-        provider,
-        onAuthStateChanged
+        signInWithPopup: (auth, provider) => auth.signInWithPopup(provider),
+        signOut: auth => auth.signOut(),
+        provider: new firebase.auth.GoogleAuthProvider(),
+        onAuthStateChanged: (auth, callback) => auth.onAuthStateChanged(callback)
     };
 
     const authScreen = document.createElement('section');
@@ -689,6 +666,7 @@
                 تسجيل الدخول بـ Google
             </button>
             <a href="/privacy.html">سياسة الخصوصية</a>
+            <a href="/terms.html">الشروط والأحكام</a>
             <div id="phone-error" role="alert" aria-live="polite"></div>
         </div>
     `;
@@ -735,6 +713,6 @@
         signoutButton.className = 'w-full bg-slate-800 border border-slate-700 text-slate-200 py-2.5 rounded-xl text-xs font-bold hover:border-emerald-500';
         settingsContent.appendChild(signoutButton);
     }
-    // TODO: Migrate the remaining Firestore, Messaging, and Analytics calls to
-    // Modular SDK before removing the existing Compat SDK scripts.
 </script>
+</body>
+</html>
