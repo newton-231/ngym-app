@@ -1,0 +1,40 @@
+name: Build iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Prepare Capacitor web directory
+        run: |
+          mkdir -p www
+          cp index.html app.js style.css manifest.json sw.js privacy.html terms.html www/
+          cp -R assets data www/
+      - run: npx cap sync ios
+      - name: Install CocoaPods
+        working-directory: ios/App
+        run: pod install
+      - name: Build archive (unsigned)
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App \
+            -configuration Release -sdk iphoneos \
+            -archivePath "$PWD/build/App.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R ios/App/build/App.xcarchive/Products/Applications/App.app Payload/
+          zip -r ngym-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ngym-unsigned-ipa
+          path: ngym-unsigned.ipa
