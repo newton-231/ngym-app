@@ -8,7 +8,8 @@
   "plugins": {
     "CapacitorUpdater": {
       "autoUpdate": "atBackground",
-      "updateUrl": "https://ngym-app.vercel.app/api/ota-update"
+      "updateUrl": "https://ngym-app.vercel.app/api/ota-update",
+      "statsUrl": ""
     }
   }
 }
