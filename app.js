@@ -3,6 +3,18 @@
 // الإصدار النهائي النظيف - نسخة واحدة لكل دالة
 // ==================================================
 
+const API_BASE = window.location.protocol === 'capacitor:' || window.location.protocol === 'file:'
+    ? 'https://ngym-app.vercel.app'
+    : '';
+
+// Manual Firebase Console setup: ensure ngym-app.vercel.app and ngym-app.firebaseapp.com are Authorized domains.
+// Manual Google Cloud setup: register the app.ngym.pro callback in OAuth Redirect URIs using its full URI.
+function isCapacitorNative() {
+    return window.Capacitor?.isNativePlatform?.() === true
+        || window.location.protocol === 'capacitor:'
+        || window.location.protocol === 'file:';
+}
+
 const DEFAULT_USER_DATA = {
     weight: 70, targetWeight: 75, height: 175, age: 24,
     gender: 'male', activity: 1.375, goal: 'bulking', xp: 0
@@ -26,6 +38,8 @@ let currentGifExercise = null;
 let reminderInterval = null;
 let fcmMessaging = null;
 let fcmToken = null;
+let capacitorPushInitialized = false;
+let capacitorPushToken = null;
 let fcmServiceWorkerRegistration = null;
 let fcmForegroundListenerRegistered = false;
 let analyticsInstance = null;
@@ -39,6 +53,7 @@ let splashUserReady = false;
 let splashExercisesReady = false;
 let splashHidden = false;
 let deferredInstallPrompt = null;
+let otaInitialized = false;
 const EXERCISE_IMAGE_PLACEHOLDER = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"%3E%3Crect width="320" height="240" fill="%231e293b"/%3E%3Ctext x="160" y="125" text-anchor="middle" fill="%2394a3b8" font-size="20" font-family="Arial"%3ENo image%3C/text%3E%3C/svg%3E';
 
 window.addEventListener('beforeinstallprompt', event => {
@@ -51,6 +66,33 @@ window.addEventListener('appinstalled', () => {
     document.getElementById('install-app-btn')?.classList.add('hidden');
     showToast('تم تثبيت تطبيق NGym بنجاح.', 'success');
 });
+
+async function initOta() {
+    const capacitor = window.Capacitor;
+    if (!capacitor?.isNativePlatform?.() || otaInitialized) return;
+
+    const CapacitorUpdater = capacitor.Plugins?.CapacitorUpdater
+        || capacitor.registerPlugin?.('CapacitorUpdater');
+    if (!CapacitorUpdater?.notifyAppReady || !CapacitorUpdater?.addListener) {
+        console.error('تعذر تهيئة إضافة تحديثات Capacitor.');
+        return;
+    }
+
+    otaInitialized = true;
+    try {
+        await CapacitorUpdater.addListener('updaterEvent', event => {
+            if (event.type === 'download' && Number(event.data?.percent) >= 100) {
+                showToast('تم تنزيل تحديث التطبيق وسيُطبّق عند انتقاله للخلفية.', 'info');
+            } else if (event.type === 'updateAvailable') {
+                showToast('تحديث جديد للتطبيق جاهز.', 'info');
+            }
+        });
+        await CapacitorUpdater.notifyAppReady();
+    } catch (error) {
+        otaInitialized = false;
+        console.error('تعذر تهيئة تحديثات التطبيق:', error);
+    }
+}
 
 function showToast(message, type = 'info', duration = 3000, retryAction = null) {
     const container = document.getElementById('toast-container') || (() => {
@@ -913,11 +955,11 @@ async function handleSendMessage() {
 
         msgId = renderChatMessage('assistant', 'جاري التفكير...', false);
 
-        console.log('📤 إرسال طلب إلى /api/chat...');
+        console.log(`📤 إرسال طلب إلى ${API_BASE}/api/chat...`);
 
         const controller = new AbortController();
         requestTimeoutId = setTimeout(() => controller.abort(), 30000);
-        const response = await fetch('/api/chat', {
+        const response = await fetch(`${API_BASE}/api/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
@@ -1123,7 +1165,7 @@ async function retryPendingMessages() {
     for (let i = 0; i < queue.length; i++) {
         const msg = queue[i];
         try {
-            const res = await fetch('/api/chat', {
+            const res = await fetch(`${API_BASE}/api/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ promptText: msg, userMessage: msg, userContext: getCoachContext() })
@@ -1223,6 +1265,93 @@ async function initializeFcm() {
     }
 }
 
+async function saveCapacitorPushToken(token = capacitorPushToken) {
+    const uid = window.NGYM_AUTH?.auth?.currentUser?.uid
+        || localStorage.getItem('ngym_user_id');
+    const platform = window.Capacitor?.getPlatform?.();
+    const firestore = window.firebase?.firestore?.();
+    if (!uid || !token || !firestore || !['android', 'ios'].includes(platform)) return;
+
+    try {
+        await firestore().collection('users').doc(uid).set({
+            fcmToken: token,
+            platform,
+            updatedAt: new Date().toISOString()
+        }, { merge: true });
+    } catch (error) {
+        console.error('تعذر حفظ رمز إشعارات Capacitor:', error);
+        showToast('تعذر حفظ إعدادات الإشعارات على الحساب.', 'warning');
+    }
+}
+
+async function initCapacitorPush() {
+    // Manual Android setup: add google-services.json from Firebase Console > Project settings > Android.
+    // Manual iOS setup: add GoogleService-Info.plist to the App target and complete the APNs/AppDelegate setup.
+    // Sync and configure the Capacitor push plugins for both native platforms per their documentation.
+    const capacitor = window.Capacitor;
+    if (!capacitor?.isNativePlatform?.() || capacitorPushInitialized) return;
+
+    const PushNotifications = capacitor.Plugins?.PushNotifications
+        || capacitor.registerPlugin?.('PushNotifications');
+    const FirebaseMessaging = capacitor.Plugins?.FirebaseMessaging
+        || capacitor.registerPlugin?.('FirebaseMessaging');
+    if (!PushNotifications?.addListener || !FirebaseMessaging?.getToken) {
+        console.error('إضافات إشعارات Capacitor أو Firebase Messaging غير جاهزة.');
+        showToast('تعذر تهيئة إشعارات التطبيق.', 'warning');
+        return;
+    }
+
+    capacitorPushInitialized = true;
+    try {
+        await PushNotifications.addListener('registration', async ({ value }) => {
+            try {
+                const token = capacitor.getPlatform() === 'ios'
+                    ? (await FirebaseMessaging.getToken()).token
+                    : value;
+                capacitorPushToken = token;
+                await saveCapacitorPushToken(token);
+            } catch (error) {
+                console.error('تعذر استخراج FCM token:', error);
+                showToast('تعذر تسجيل هذا الجهاز للإشعارات.', 'warning');
+            }
+        });
+
+        await PushNotifications.addListener('registrationError', error => {
+            console.error('فشل تسجيل إشعارات Capacitor:', error);
+            showToast('تعذر تسجيل هذا الجهاز للإشعارات.', 'warning');
+        });
+
+        await PushNotifications.addListener('pushNotificationReceived', notification => {
+            const message = [notification.title, notification.body].filter(Boolean).join(': ');
+            showToast(message || 'وصلك إشعار جديد.', 'info');
+        });
+
+        await PushNotifications.addListener('pushNotificationActionPerformed', action => {
+            const data = action.notification?.data || {};
+            const tabId = data.tabId || data.tab || 'sec-dashboard';
+            if (document.getElementById(tabId)?.classList.contains('tab-content')) {
+                switchTab(tabId);
+            }
+        });
+
+        await FirebaseMessaging.addListener('tokenReceived', async ({ token }) => {
+            capacitorPushToken = token;
+            await saveCapacitorPushToken(token);
+        });
+
+        const permission = await PushNotifications.requestPermissions();
+        if (permission.receive !== 'granted') {
+            showToast('لم يتم منح إذن الإشعارات.', 'info');
+            return;
+        }
+        await PushNotifications.register();
+    } catch (error) {
+        capacitorPushInitialized = false;
+        console.error('تعذر تهيئة إشعارات Capacitor:', error);
+        showToast('تعذر تهيئة إشعارات التطبيق.', 'warning');
+    }
+}
+
 function showOfflineBanner() {
     let banner = document.getElementById('offline-banner');
     if (!banner) {
@@ -1309,7 +1438,7 @@ async function loadAdminCodes() {
     const token = sessionStorage.getItem('adminToken');
     if (!token) return;
     try {
-        const response = await fetch('/api/admin?action=list', {
+        const response = await fetch(`${API_BASE}/api/admin?action=list`, {
             headers: { Authorization: `Bearer ${token}` }
         });
         if (!response.ok) throw new Error('فشل تحميل الأكواد');
@@ -1396,7 +1525,7 @@ async function generateCode(days, phone = document.getElementById('admin-phone')
     const token = sessionStorage.getItem('adminToken');
     if (!token) { alert("❌ يجب تسجيل الدخول أولاً."); return; }
     try {
-        const response = await fetch('/api/admin', {
+        const response = await fetch(`${API_BASE}/api/admin`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ action: 'generate', days: parseInt(days) || 30, phone: normalizePhone(phone) })
@@ -1482,7 +1611,7 @@ async function saveReminders() {
 async function verifyAdmin() {
     const password = document.getElementById('admin-password')?.value;
     try {
-        const response = await fetch('/api/admin', {
+        const response = await fetch(`${API_BASE}/api/admin`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'login', password })
@@ -1531,6 +1660,7 @@ async function loadAppMetadata() {
 document.addEventListener('DOMContentLoaded', async function () {
     console.log('✅ DOM loaded');
     logEvent('app_opened', { timestamp: new Date().toISOString() });
+    if (window.Capacitor?.isNativePlatform?.()) void initOta();
     const tasks = [
         { name: 'recordAppOpen', fn: recordAppOpen },
         { name: 'loadAppMetadata', fn: loadAppMetadata },
@@ -1636,6 +1766,10 @@ document.addEventListener('DOMContentLoaded', async function () {
         if (button) button.disabled = true;
         if (errorElement) errorElement.textContent = '';
         try {
+            if (isCapacitorNative()) {
+                await authApi.auth.signInWithRedirect(authApi.provider);
+                return;
+            }
             const result = await authApi.signInWithPopup(authApi.auth, authApi.provider);
             await persistAuthenticatedUser(result.user);
             logEvent('sign_in', { method: 'google' });
@@ -1652,6 +1786,40 @@ document.addEventListener('DOMContentLoaded', async function () {
         }
     }
 
+    function initializeCapacitorAuthUrlListener(authApi) {
+        if (!isCapacitorNative()) return;
+        const capacitor = window.Capacitor;
+        const App = capacitor?.Plugins?.App || capacitor?.registerPlugin?.('App');
+        if (!App?.addListener) {
+            console.error('تعذر تهيئة مستمع روابط تطبيق Capacitor.');
+            return;
+        }
+
+        const completeRedirect = async () => {
+            try {
+                const result = await authApi.auth.getRedirectResult();
+                if (result?.user) {
+                    logEvent('sign_in', { method: 'google' });
+                    setAuthScreenVisible(false);
+                }
+            } catch (error) {
+                console.error('Google redirect sign-in failed:', error);
+                const errorElement = document.getElementById('auth-error');
+                if (errorElement) errorElement.textContent = 'تعذر إكمال تسجيل الدخول باستخدام Google.';
+            }
+        };
+
+        App.addListener('appUrlOpen', ({ url }) => {
+            if (url) void completeRedirect();
+        }).catch(error => console.error('تعذر تسجيل appUrlOpen:', error));
+
+        App.getLaunchUrl?.()
+            .then(launch => {
+                if (launch?.url) return completeRedirect();
+            })
+            .catch(error => console.error('تعذر فحص رابط تشغيل التطبيق:', error));
+    }
+
     window.signInWithGoogle = signInWithGoogle;
 
     function initializeGoogleAuthentication() {
@@ -1661,9 +1829,14 @@ document.addEventListener('DOMContentLoaded', async function () {
         const signoutButton = document.getElementById('signout-btn');
         if (signoutButton) signoutButton.addEventListener('click', handleSignOut);
         if (!authApi) return;
+        initializeCapacitorAuthUrlListener(authApi);
         authApi.onAuthStateChanged(authApi.auth, async (user) => {
             if (user) {
                 await persistAuthenticatedUser(user);
+                if (window.Capacitor?.isNativePlatform?.()) {
+                    void initCapacitorPush();
+                    if (capacitorPushToken) await saveCapacitorPushToken();
+                }
                 setAuthScreenVisible(false);
             } else {
                 localStorage.removeItem('ngym_user_id');
@@ -1793,7 +1966,7 @@ document.addEventListener('DOMContentLoaded', async function () {
             try {
                 const authApi = window.NGYM_AUTH;
                 await authApi.ensureAnonymousAuth();
-                const response = await fetch('/api/register', { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ phone }) });
+                const response = await fetch(`${API_BASE}/api/register`, { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ phone }) });
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.error || 'تعذر تسجيل الرقم');
                 localStorage.setItem('ngym_phone', phone);
@@ -1838,7 +2011,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                 submitButton.textContent = 'جارٍ التحقق...';
             }
             try {
-                const response = await fetch('/api/activate', { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ code }) });
+                const response = await fetch(`${API_BASE}/api/activate`, { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ code }) });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || 'تعذر تفعيل الكود');
                 if (!result.subscriptionEndDate) throw new Error('تم قبول الطلب لكن لم تصل صلاحية الاشتراك');
@@ -1864,7 +2037,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         }
         async function checkSubscriptionFromServer() {
             try {
-                const response = await fetch('/api/check-subscription', { method: 'POST', headers: await authHeaders(), body: '{}', cache: 'no-store' });
+                const response = await fetch(`${API_BASE}/api/check-subscription`, { method: 'POST', headers: await authHeaders(), body: '{}', cache: 'no-store' });
                 if (response.status === 404) {
                     window.ngymSubscription = { trialEndDate: null, subscriptionEndDate: null, isCoachActive: false };
                     localStorage.removeItem('trialEndDate');

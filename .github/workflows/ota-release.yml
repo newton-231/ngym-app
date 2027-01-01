@@ -1,0 +1,42 @@
+name: OTA Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Build web bundle
+        run: npm run ota:release
+      - name: Read OTA version
+        id: otaversion
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.otaversion.outputs.version }}
+          name: "NGym OTA v${{ steps.otaversion.outputs.version }}"
+          files: |
+            dist.zip
+            dist.sha256
+          generate_release_notes: true
+      - name: Commit OTA version bump
+        run: |
+          VERSION="${{ steps.otaversion.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "chore: bump OTA version to ${VERSION}"
+          git push origin HEAD:main

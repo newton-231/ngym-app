@@ -5,3 +5,8 @@ node_modules/
 *.bak
 npm-debug.log*
 .vercel/
+www/
+dist.zip
+dist.sha256
+android/.gradle/
+ios/App/Pods/

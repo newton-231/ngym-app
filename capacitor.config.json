@@ -1,0 +1,14 @@
+{
+  "appId": "app.ngym.pro",
+  "appName": "NGym",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": "atBackground",
+      "updateUrl": "https://ngym-app.vercel.app/api/ota-update"
+    }
+  }
+}

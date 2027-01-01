@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NGym</string>
+    <string name="title_activity_main">NGym</string>
+    <string name="package_name">app.ngym.pro</string>
+    <string name="custom_url_scheme">app.ngym.pro</string>
+</resources>
