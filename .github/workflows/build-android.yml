@@ -19,6 +19,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
       - run: npm ci
+      # إنشاء www من ملفات المصدر لأن المجلد مستثنى من Git.
       - name: Prepare Capacitor web directory
         run: |
           mkdir -p www
