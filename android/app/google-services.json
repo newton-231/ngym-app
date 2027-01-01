@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "1048781288073",
+    "project_id": "ngym-app",
+    "storage_bucket": "ngym-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1048781288073:android:04caae037ca105acf6cc58",
+        "android_client_info": {
+          "package_name": "app.ngym.pro"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1048781288073-st06ukv44u29h049phmjeg4p5iirb68a.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPz3zmui2YFiAMrp--QLUqMa7VnI7DotE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1048781288073-st06ukv44u29h049phmjeg4p5iirb68a.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
