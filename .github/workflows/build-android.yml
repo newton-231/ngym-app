@@ -25,7 +25,16 @@ jobs:
           mkdir -p www
           cp index.html app.js style.css manifest.json sw.js privacy.html terms.html www/
           cp -R assets data www/
-      - run: npx cap sync android
+      - name: Diagnose Capacitor environment
+        run: |
+          echo "=== www contents ==="
+          ls -la www/
+          echo "=== capacitor config ==="
+          cat capacitor.config.json
+          echo "=== cap doctor ==="
+          npx cap doctor
+      - name: Sync Capacitor Android
+        run: npx cap sync android --verbose
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug
